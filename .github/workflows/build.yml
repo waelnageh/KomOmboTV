@@ -15,13 +15,25 @@ jobs:
           distribution: temurin
           java-version: 17
 
-      - name: Make gradlew executable
-        run: chmod +x ./gradlew
+      - name: Unzip and find project
+        run: |
+          mkdir -p project
+          unzip -o "KomOmboTV (1).zip" -d project
+          find project -maxdepth 3 | head -50
+          SETTINGS=$(find project -name 'settings.gradle*' | head -1)
+          if [ -z "$SETTINGS" ]; then echo "No Android project found in zip"; exit 1; fi
+          echo "ROOT=$(dirname "$SETTINGS")" >> "$GITHUB_ENV"
+
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: 8.7
 
       - name: Build debug APK
-        run: ./gradlew assembleDebug
+        working-directory: ${{ env.ROOT }}
+        run: |
+          if [ -f ./gradlew ]; then chmod +x ./gradlew && ./gradlew assembleDebug; else gradle assembleDebug; fi
 
       - uses: actions/upload-artifact@v4
         with:
           name: kom-ombo-tv-apk
-          path: app/build/outputs/apk/debug/*.apk
+          path: ${{ env.ROOT }}/**/build/outputs/apk/debug/*.apk
